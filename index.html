@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sorteio Discord Oficial</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, sans-serif; display: flex; justify-content: center; align-items: center; min-height: 100vh; background-color: #2c2f33; color: white; margin: 0; padding: 20px; }
+        .container { text-align: center; background: #23272a; padding: 30px; border-radius: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.6); width: 100%; max-width: 450px; border: 1px solid #4f545c; }
+        
+        .header-box { background: #5865F2; color: white; padding: 15px; border-radius: 10px; margin-bottom: 15px; }
+        .header-box h3 { margin: 0; font-size: 1.1em; text-transform: uppercase; }
+        
+        .requisitos-box { background: #2f3136; padding: 15px; border-radius: 8px; margin-bottom: 20px; text-align: left; border-left: 4px solid #faa61a; }
+        .requisitos-box h4 { margin: 0 0 10px 0; color: #faa61a; font-size: 0.9em; text-transform: uppercase; }
+        .requisitos-box ul { margin: 0; padding-left: 20px; font-size: 0.85em; color: #b9bbbe; }
+        .requisitos-box li { margin-bottom: 5px; }
+
+        #timer { font-size: 2.2em; color: #faa61a; margin: 10px 0; font-weight: bold; font-family: 'Courier New', monospace; }
+        
+        input { padding: 12px; border-radius: 5px; border: 1px solid #4f545c; width: 90%; margin: 15px 0; background: #40444b; color: white; font-size: 1em; outline: none; }
+        
+        button { padding: 15px; background-color: #43b581; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; width: 100%; font-size: 1.1em; transition: 0.3s; }
+        button:hover { background-color: #3ca374; }
+
+        .aviso-erro { background: #f04747; color: white; padding: 10px; border-radius: 5px; display: none; margin-top: 15px; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header-box">
+        <h3>O Sorteio Acabará Dentro De 2 Dias!</h3>
+    </div>
+
+    <div class="requisitos-box">
+        <h4>⚠️ Requisitos Obrigatórios:</h4>
+        <ul>
+            <li>Tenha 5 Invites Para Participar!</li>
+            <li>Não Ter Nenhum Warn.</li>
+            <li>Convidou Mais De 5 Pessoas? Tem Mais Chance De Ganhar!</li>
+        </ul>
+    </div>
+    
+    <div id="timer">Calculando tempo...</div>
+    
+    <input type="text" id="discordTag" placeholder="Sua Tag do Discord">
+    
+    <button id="btnParticipar" onclick="processarInscricao()">PARTICIPAR AGORA</button>
+    
+    <div id="avisoParticipando" class="aviso-erro">⚠️ AVISO: VOCÊ JÁ ESTÁ PARTICIPANDO DO SORTEIO!!</div>
+</div>
+
+<script>
+    const urlWebhook = "https://discord.com/api/webhooks/1461186796787601450/itFFVMepf6u8d729rhaxDj0PSf-9pIeYrqMltwGv0Q5TVwDXdoNwrr7q6wRqO-vUx4ta";
+    
+    // LÓGICA PARA DEFINIR A DATA: Daqui a 2 dias às 15:00:00
+    function definirDataFinal() {
+        let data = new Date();
+        data.setDate(data.getDate() + 2); // Adiciona 2 dias
+        data.setHours(15, 0, 0, 0);       // Define para as 15:00:00
+        return data.getTime();
+    }
+
+    if (!localStorage.getItem('dataFinalSorteioReal')) {
+        localStorage.setItem('dataFinalSorteioReal', definirDataFinal());
+    }
+
+    const clockInterval = setInterval(() => {
+        const agora = Date.now();
+        const fim = parseInt(localStorage.getItem('dataFinalSorteioReal'));
+        const restante = fim - agora;
+
+        if (restante <= 0) {
+            document.getElementById('timer').innerText = "SORTEIO ENCERRADO!";
+            clearInterval(clockInterval);
+            escolherVencedor();
+        } else {
+            const d = Math.floor(restante / (1000 * 60 * 60 * 24));
+            const h = Math.floor((restante % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+            const m = Math.floor((restante % (1000 * 60 * 60)) / (1000 * 60));
+            const s = Math.floor((restante % (1000 * 60)) / 1000);
+            document.getElementById('timer').innerText = `${d}d ${h}h ${m}m ${s}s`;
+        }
+    }, 1000);
+
+    async function processarInscricao() {
+        const nome = document.getElementById('discordTag').value;
+        const aviso = document.getElementById('avisoParticipando');
+        const jaInscrito = localStorage.getItem('inscritoOficial');
+
+        if (!nome) return alert("Digite o seu nome!");
+
+        if (jaInscrito === "true") {
+            aviso.style.display = "block";
+            return;
+        }
+
+        try {
+            await fetch(urlWebhook, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ 
+                    content: `🎟️ **Novo Participante:** ${nome}` 
+                })
+            });
+
+            let lista = JSON.parse(localStorage.getItem('listaOficial') || "[]");
+            lista.push(nome);
+            localStorage.setItem('listaOficial', JSON.stringify(lista));
+            localStorage.setItem('inscritoOficial', "true");
+            
+            alert("Participação confirmada!");
+            aviso.style.display = "none";
+        } catch (e) { console.error(e); }
+    }
+
+    async function escolherVencedor() {
+        const lista = JSON.parse(localStorage.getItem('listaOficial') || "[]");
+        let msg;
+
+        if (lista.length === 0) {
+            msg = "@everyone 📢 **O Sorteio terminou, mas não houve participantes!**";
+        } else {
+            const sorteado = lista[Math.floor(Math.random() * lista.length)];
+            msg = `@everyone\n🎊 🎉 **TEMOS UM VENCEDOR!** 🎉 🎊\n\nO grande ganhador foi: **${sorteado}**\n\nO sorteio das 15:00 foi encerrado com sucesso!`;
+        }
+
+        await fetch(urlWebhook, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ content: msg })
+        });
+
+        // Opcional: Limpar dados para um próximo sorteio
+        // localStorage.clear();
+    }
+</script>
+
+</body>
+</html>
